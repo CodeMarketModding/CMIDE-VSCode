@@ -85,3 +85,22 @@ test('folder deletion respects cancellation, unsynced descendants, and world swi
   await assert.rejects(files.deleteFolder(folder), /requires CMIDE Bridge 1.0.11/);
   assert.equal(calls.length, 3);
 });
+
+test('reloads the file list after a script disappears and stops polling it', async () => {
+  let listed = {session:'abc', world:6, files:['Renamed'], folders:[]}, reads = 0;
+  const bridge = {session:'abc', world:6, async send(){return listed;}, async request(){reads++;return {text:'x'};}};
+  const files = new GameFiles(bridge);
+  files.setProject({files:['Main'], folders:[]});
+  let refreshed = false;
+  files.onProjectChanged = () => {refreshed = true;};
+  assert.equal(await files.reloadProject(), true);
+  assert.deepEqual(files.files, ['Renamed']);
+  assert.equal(refreshed, true);
+  const uri = files.uri('Main');
+  files.baselines.set(uri.toString(), 'x');
+  await files.pollDocument({uri, isDirty:false});
+  assert.equal(reads, 0);
+  listed = {session:'abc', world:7, files:[], folders:[]};
+  assert.equal(await files.reloadProject(), false);
+  assert.deepEqual(files.files, ['Renamed']);
+});

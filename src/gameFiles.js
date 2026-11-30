@@ -8,6 +8,8 @@ class GameFiles {
   }
   dispose(){this.emitter.dispose();}
   setProject(response){this.files=response.files||[];this.folders=response.folders||[];}
+  async reloadProject(){const session=this.bridge.session,world=this.bridge.world,r=await this.bridge.send({command:'list'});
+    if(r.session!==session||r.world!==world||this.bridge.session!==session||this.bridge.world!==world)return false;this.setProject(r);this.onProjectChanged?.();return true;}
   uri(path){return vscode.Uri.from({scheme:SCHEME,path:`/${this.bridge.session}/${this.bridge.world}/${path}`});}
   gamePath(uri){
     const root=`/${this.bridge.session}/${this.bridge.world}`,prefix=root+'/';
@@ -91,6 +93,7 @@ class GameFiles {
   async pollDocument(doc){
     if(doc.uri.scheme!==SCHEME||doc.isDirty||this.conflicts.has(doc.uri.toString()))return;
     let path;try {path=this.gamePath(doc.uri);}catch{return;}
+    if(!this.files.includes(path))return;
     const key=doc.uri.toString(),baseline=this.baselines.get(key);if(baseline===undefined)return;
     let r;
     try {r=await this.bridge.request('read',{path});}

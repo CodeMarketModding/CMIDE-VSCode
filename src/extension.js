@@ -70,7 +70,7 @@ function activate(context){
     if(Date.now()>=refAt){await reference.refresh();refAt=Date.now()+5000;}
     if(Date.now()>=completionCache.nextRefresh)await completionCache.refresh(bridge,files.files[0]);
     if(lastPollError){lastPollError='';updateStatus();}
-  }catch(e){completionCache.reset();if(e.message!==lastPollError){lastPollError=e.message;log.appendLine('Polling: '+e.message);}status.text='$(warning) Code Market: Reconnect';}finally{polling=false;}},2000);
+  }catch(e){completionCache.reset();if(/no longer exists/.test(e.message)){try{if(await files.reloadProject())return;}catch{}}if(e.message!==lastPollError){lastPollError=e.message;log.appendLine('Polling: '+e.message);}status.text='$(warning) Code Market: Reconnect';}finally{polling=false;}},2000);
   context.subscriptions.push(new vscode.Disposable(()=>{clearInterval(poll);for(const t of timers.values())clearTimeout(t);}));
 }
 function validateName(value){const s=value.trim();if(!s)return 'Enter a name.';if(s.length>32)return 'Names can contain at most 32 characters.';if(/[\/\\\r\n\0]/.test(s))return 'Names cannot contain slashes or line breaks.';}
