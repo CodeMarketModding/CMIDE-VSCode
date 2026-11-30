@@ -18,7 +18,7 @@ Edit a running Code Market world's scripts in VS Code through [CMIDE Bridge](htt
 
 - Browse game folders; create, rename, delete, and drag scripts between folders or to the tree root. Create folders, including `_` folders hidden in the game explorer.
 - Edit game scripts as VS Code documents. Changes sync automatically, and external game changes reload when the document is clean. Conflicting writes stop so your editor text stays available.
-- Use the game's C# or Java syntax, automatic braces and indentation, and upgrade-aware completion. Press Ctrl+Space to request suggestions. Inline ghost text, word suggestions, and snippets are disabled by default for Code Market scripts so they do not get mixed with unlocked game results.
+- Use the game's C#, Java, or JavaScript syntax, automatic braces and indentation, and upgrade-aware completion. Press Ctrl+Space to request suggestions. Inline ghost text, word suggestions, and snippets are disabled by default for Code Market scripts so they do not get mixed with unlocked game results.
 - Browse the unlocked in-game reference in the Code Market sidebar. Ctrl-click a supported symbol to open its reference; the regular VS Code hover also provides a reference link.
 - Use the Class Map sidebar for an outline of the active game script. VS Code provides the dark theme, editing controls, and local-file handling.
 - Optionally enable **Code Market: Local Completions** for basic unfiltered SDK suggestions in ordinary C# and Java files. Local files are never synchronized to the game.
@@ -36,7 +36,7 @@ Automatic sync is on by default and can be disabled with **Code Market: Auto Syn
 
 Reconnect after switching worlds. Documents from an earlier session or world cannot write into the newly connected world. New File and New Folder use the selected folder when invoked from its context menu; the toolbar buttons use the project root. In **Game Scripts**, click the trash icon on a folder row or right-click the folder and choose **Delete Folder**. Click **Delete** in the confirmation dialog to permanently remove the folder and everything inside it. Save any unsynced edits in the folder before deleting. Folder deletion requires Code Market 1.1 or later and CMIDE Bridge 1.0.11 or later.
 
-The updated game also offers other languages; this extension currently supports C# and Java worlds only and will explain if the selected world uses another language.
+The updated game also offers other languages; this extension currently supports C#, Java, and JavaScript worlds only and will explain if the selected world uses another language.
 
 Drag a script onto a folder to move it, or onto empty space in **Game Scripts** to move it to the project root. Save unsynced changes before moving. The move is rejected if the destination already contains a file or folder with the same name. Dragging folders is not supported.
 

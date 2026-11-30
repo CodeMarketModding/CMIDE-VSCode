@@ -34,11 +34,12 @@
         {"command":"codemarket.deleteFolder","when":"view == codemarket.explorer && viewItem == folder","group":"inline@4"},
         {"command":"codemarket.deleteFolder","when":"view == codemarket.explorer && viewItem == folder","group":"navigation"},
         {"command":"codemarket.delete","when":"view == codemarket.explorer && viewItem == file","group":"inline@4"}]},
-    "languages":[{"id":"codemarket-csharp","aliases":["Code Market C#"],"configuration":"./language-configuration.json"},{"id":"codemarket-java","aliases":["Code Market Java"],"configuration":"./language-configuration.json"}],
-    "grammars":[{"language":"codemarket-csharp","scopeName":"source.codemarket.cs","path":"./syntaxes/csharp.json"},{"language":"codemarket-java","scopeName":"source.codemarket.java","path":"./syntaxes/java.json"}],
+    "languages":[{"id":"codemarket-csharp","aliases":["Code Market C#"],"configuration":"./language-configuration.json"},{"id":"codemarket-java","aliases":["Code Market Java"],"configuration":"./language-configuration.json"},{"id":"codemarket-javascript","aliases":["Code Market JavaScript"],"configuration":"./language-configuration.json"}],
+    "grammars":[{"language":"codemarket-csharp","scopeName":"source.codemarket.cs","path":"./syntaxes/csharp.json"},{"language":"codemarket-java","scopeName":"source.codemarket.java","path":"./syntaxes/java.json"},{"language":"codemarket-javascript","scopeName":"source.codemarket.js","path":"./syntaxes/javascript.json"}],
     "configurationDefaults":{
       "[codemarket-csharp]":{"editor.inlineSuggest.enabled":false,"editor.wordBasedSuggestions":"off","editor.suggest.showWords":false,"editor.suggest.showSnippets":false},
-      "[codemarket-java]":{"editor.inlineSuggest.enabled":false,"editor.wordBasedSuggestions":"off","editor.suggest.showWords":false,"editor.suggest.showSnippets":false}
+      "[codemarket-java]":{"editor.inlineSuggest.enabled":false,"editor.wordBasedSuggestions":"off","editor.suggest.showWords":false,"editor.suggest.showSnippets":false},
+      "[codemarket-javascript]":{"editor.inlineSuggest.enabled":false,"editor.wordBasedSuggestions":"off","editor.suggest.showWords":false,"editor.suggest.showSnippets":false}
     },
     "configuration":{"title":"Code Market","properties":{"codemarket.bridgeDirectory":{"type":"string","default":"","description":"Override the bridge folder. Leave empty to use the current user's local application data."},"codemarket.autoSync":{"type":"boolean","default":true,"description":"Automatically synchronize edits to the game."},"codemarket.localCompletions":{"type":"boolean","default":false,"description":"Offer unfiltered Code Market SDK completions in local C# and Java files."}}}
   },

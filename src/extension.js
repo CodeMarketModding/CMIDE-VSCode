@@ -1,6 +1,6 @@
 'use strict';
 const vscode=require('vscode');const path=require('node:path');
-const {Bridge}=require('./bridge');const {GameFiles,SCHEME}=require('./gameFiles');const {Explorer}=require('./explorer');const {GameDragDrop}=require('./dragDrop');const {Reference}=require('./reference');const {ClassMap}=require('./classMap');const {CompletionCache}=require('./completionCache');const lookup=require('./lookup');const localCompletion=require('./localCompletion');
+const {Bridge}=require('./bridge');const {GameFiles,SCHEME}=require('./gameFiles');const {Explorer}=require('./explorer');const {GameDragDrop}=require('./dragDrop');const {Reference}=require('./reference');const {ClassMap}=require('./classMap');const {CompletionCache}=require('./completionCache');const lookup=require('./lookup');const localCompletion=require('./localCompletion');const {languageFor}=require('./languages');
 
 function activate(context){
   const config=()=>vscode.workspace.getConfiguration('codemarket');
@@ -10,7 +10,7 @@ function activate(context){
   const log=vscode.window.createOutputChannel('Code Market');let busy=false,polling=false,refAt=0,lastPollError='';const timers=new Map();
   const register=(name,fn)=>context.subscriptions.push(vscode.commands.registerCommand(name,async(...args)=>{try{return await fn(...args);}catch(e){log.appendLine(`${name}: ${e.stack||e}`);vscode.window.showErrorMessage('Code Market: '+e.message);}}));
   const activeDocs=()=>vscode.workspace.textDocuments.filter(d=>d.uri.scheme===SCHEME);
-  const open=async node=>{if(!node?.path)return;const uri=files.uri(node.path);let doc=await vscode.workspace.openTextDocument(uri);doc=await vscode.languages.setTextDocumentLanguage(doc,bridge.language==='java'?'codemarket-java':'codemarket-csharp');await vscode.window.showTextDocument(doc,{preview:false});};
+  const open=async node=>{if(!node?.path)return;const uri=files.uri(node.path);let doc=await vscode.workspace.openTextDocument(uri);doc=await vscode.languages.setTextDocumentLanguage(doc,languageFor(bridge.language).id);await vscode.window.showTextDocument(doc,{preview:false});};
   const updateProject=r=>{files.setProject(r);explorer.refresh();};
   files.onProjectChanged=()=>explorer.refresh();
   register('codemarket.connect',async()=>{
