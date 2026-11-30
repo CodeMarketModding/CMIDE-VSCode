@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {Bridge}=require('../src/bridge');
 test('unsupported game languages are explained without connecting',async()=>{
   const bridge=new Bridge('unused');bridge.send=async()=>({session:'s',world:2,language:'python'});
-  await assert.rejects(bridge.connect(),/python.*does not support.*C# or Java/);
+  await assert.rejects(bridge.connect(),/python.*does not support.*C#, Java or JavaScript/);
   assert.equal(bridge.session,null);
 });
 test('reference fold summaries use the game title and summary format',()=>{

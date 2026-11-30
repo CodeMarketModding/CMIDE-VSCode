@@ -85,3 +85,61 @@ test('folder deletion respects cancellation, unsynced descendants, and world swi
   await assert.rejects(files.deleteFolder(folder), /requires CMIDE Bridge 1.0.11/);
   assert.equal(calls.length, 3);
 });
+
+test('reloads the file list after a script disappears and stops polling it', async () => {
+  let listed = {session:'abc', world:6, files:['Renamed'], folders:[]}, reads = 0;
+  const bridge = {session:'abc', world:6, async send(){return listed;}, async request(){reads++;return {text:'x'};}};
+  const files = new GameFiles(bridge);
+  files.setProject({files:['Main'], folders:[]});
+  let refreshed = false;
+  files.onProjectChanged = () => {refreshed = true;};
+  assert.equal(await files.reloadProject(), true);
+  assert.deepEqual(files.files, ['Renamed']);
+  assert.equal(refreshed, true);
+  const uri = files.uri('Main');
+  files.baselines.set(uri.toString(), 'x');
+  await files.pollDocument({uri, isDirty:false});
+  assert.equal(reads, 0);
+  listed = {session:'abc', world:7, files:[], folders:[]};
+  assert.equal(await files.reloadProject(), false);
+  assert.deepEqual(files.files, ['Renamed']);
+});
+
+test('overlapping saves of one script are sent in order with the latest baseline', async () => {
+  let remote = 'cons';
+  const sent = [];
+  const bridge = {session:'abc', world:4, async request(command, args) {
+    await new Promise(resolve => setTimeout(resolve, 30));
+    if (command === 'read') return {text:remote};
+    sent.push(args.expected);
+    if (args.expected !== remote) throw new Error('changed in game');
+    remote = args.text;
+    return {text:remote};
+  }};
+  const files = new GameFiles(bridge);
+  files.setProject({files:['run'], folders:[]});
+  const uri = files.uri('run');
+  await files.readFile(uri);
+  await Promise.all([files.writeFile(uri, Buffer.from('conso')), files.writeFile(uri, Buffer.from('consol'))]);
+  assert.equal(remote, 'consol');
+  assert.deepEqual(sent, ['cons', 'conso']);
+  assert.equal(files.conflicts.size, 0);
+  assert.equal(files.writes.size, 0);
+});
+
+test('automatic saves retry when VS Code refuses a save without a game conflict', async () => {
+  const files = new GameFiles({session:'abc', world:4});
+  const uri = files.uri('run');
+  let saves = 0;
+  const doc = {uri, isClosed:false, isDirty:true, async save() {saves++; if (saves < 3) return false; this.isDirty = false; return true;}};
+  assert.equal(await files.saveDocument(doc, 3, 1), true);
+  assert.equal(saves, 3);
+  saves = 0; doc.isDirty = true;
+  doc.save = async () => {saves++; files.conflicts.add(uri.toString()); return false;};
+  assert.equal(await files.saveDocument(doc, 3, 1), false);
+  assert.equal(saves, 1);
+  files.conflicts.clear(); saves = 0;
+  doc.save = async () => {saves++; return false;};
+  assert.equal(await files.saveDocument(doc, 2, 1), false);
+  assert.equal(saves, 3);
+});

@@ -3,11 +3,13 @@ const vscode=require('vscode');
 const SCHEME='codemarket';
 class GameFiles {
   constructor(bridge) {
-    this.bridge=bridge;this.files=[];this.folders=[];this.baselines=new Map();this.conflicts=new Set();this.times=new Map();
+    this.bridge=bridge;this.files=[];this.folders=[];this.baselines=new Map();this.conflicts=new Set();this.times=new Map();this.writes=new Map();
     this.emitter=new vscode.EventEmitter();this.onDidChangeFile=this.emitter.event;
   }
   dispose(){this.emitter.dispose();}
   setProject(response){this.files=response.files||[];this.folders=response.folders||[];}
+  async reloadProject(){const session=this.bridge.session,world=this.bridge.world,r=await this.bridge.send({command:'list'});
+    if(r.session!==session||r.world!==world||this.bridge.session!==session||this.bridge.world!==world)return false;this.setProject(r);this.onProjectChanged?.();return true;}
   uri(path){return vscode.Uri.from({scheme:SCHEME,path:`/${this.bridge.session}/${this.bridge.world}/${path}`});}
   gamePath(uri){
     const root=`/${this.bridge.session}/${this.bridge.world}`,prefix=root+'/';
@@ -27,7 +29,13 @@ class GameFiles {
     const open=vscode.workspace.textDocuments.find(x=>x.uri.toString()===key);
     if(!open?.isDirty)this.baselines.set(key,text);
     return Buffer.from(text,'utf8');}
-  async writeFile(uri,content){const path=this.gamePath(uri),key=uri.toString(),expected=this.baselines.get(key);
+  async writeFile(uri,content){const key=uri.toString(),previous=this.writes.get(key)||Promise.resolve();
+    const current=previous.catch(()=>{}).then(()=>this.writeNow(uri,content));this.writes.set(key,current);
+    try{await current;}finally{if(this.writes.get(key)===current)this.writes.delete(key);}}
+  async saveDocument(doc,attempts=3,delay=500){const key=doc.uri.toString();
+    for(let i=0;;i++){if(doc.isClosed||!doc.isDirty)return true;if(this.conflicts.has(key))return false;if(await doc.save())return true;
+      if(this.conflicts.has(key)||i>=attempts)return doc.isClosed||!doc.isDirty;await new Promise(resolve=>setTimeout(resolve,delay));}}
+  async writeNow(uri,content){const path=this.gamePath(uri),key=uri.toString(),expected=this.baselines.get(key);
     if(expected===undefined)throw vscode.FileSystemError.Unavailable('Original game text is unavailable. Copy your edits, reconnect, and reopen the script.');
     if(this.conflicts.has(key))throw vscode.FileSystemError.Unavailable('Synchronization stopped after an error. Preserve your edits and use Code Market: Retry Sync after resolving the problem.');
     const text=Buffer.from(content).toString('utf8');
@@ -91,6 +99,7 @@ class GameFiles {
   async pollDocument(doc){
     if(doc.uri.scheme!==SCHEME||doc.isDirty||this.conflicts.has(doc.uri.toString()))return;
     let path;try {path=this.gamePath(doc.uri);}catch{return;}
+    if(!this.files.includes(path))return;
     const key=doc.uri.toString(),baseline=this.baselines.get(key);if(baseline===undefined)return;
     let r;
     try {r=await this.bridge.request('read',{path});}

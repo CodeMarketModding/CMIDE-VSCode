@@ -1,6 +1,6 @@
 'use strict';
 const vscode=require('vscode');const path=require('node:path');
-const {Bridge}=require('./bridge');const {GameFiles,SCHEME}=require('./gameFiles');const {Explorer}=require('./explorer');const {GameDragDrop}=require('./dragDrop');const {Reference}=require('./reference');const {ClassMap}=require('./classMap');const {CompletionCache}=require('./completionCache');const lookup=require('./lookup');const localCompletion=require('./localCompletion');
+const {Bridge}=require('./bridge');const {GameFiles,SCHEME}=require('./gameFiles');const {Explorer}=require('./explorer');const {GameDragDrop}=require('./dragDrop');const {Reference}=require('./reference');const {ClassMap}=require('./classMap');const {CompletionCache}=require('./completionCache');const lookup=require('./lookup');const localCompletion=require('./localCompletion');const {languageFor}=require('./languages');
 
 function activate(context){
   const config=()=>vscode.workspace.getConfiguration('codemarket');
@@ -10,7 +10,7 @@ function activate(context){
   const log=vscode.window.createOutputChannel('Code Market');let busy=false,polling=false,refAt=0,lastPollError='';const timers=new Map();
   const register=(name,fn)=>context.subscriptions.push(vscode.commands.registerCommand(name,async(...args)=>{try{return await fn(...args);}catch(e){log.appendLine(`${name}: ${e.stack||e}`);vscode.window.showErrorMessage('Code Market: '+e.message);}}));
   const activeDocs=()=>vscode.workspace.textDocuments.filter(d=>d.uri.scheme===SCHEME);
-  const open=async node=>{if(!node?.path)return;const uri=files.uri(node.path);let doc=await vscode.workspace.openTextDocument(uri);doc=await vscode.languages.setTextDocumentLanguage(doc,bridge.language==='java'?'codemarket-java':'codemarket-csharp');await vscode.window.showTextDocument(doc,{preview:false});};
+  const open=async node=>{if(!node?.path)return;const uri=files.uri(node.path);let doc=await vscode.workspace.openTextDocument(uri);doc=await vscode.languages.setTextDocumentLanguage(doc,languageFor(bridge.language).id);await vscode.window.showTextDocument(doc,{preview:false});};
   const updateProject=r=>{files.setProject(r);explorer.refresh();};
   files.onProjectChanged=()=>explorer.refresh();
   register('codemarket.connect',async()=>{
@@ -61,7 +61,7 @@ function activate(context){
     openingReferences.add(key);reference.open(uri.path.slice(1)).then(async p=>{if(!p)return;referenceDocs.set(key,`# ${p.referenceTitle||uri.path.slice(1)}\n\n${p.referenceSubtitle||''}\n\n${p.referenceText||''}`);referenceEvents.fire(uri);await vscode.commands.executeCommand('codemarket.referenceView.focus');}).finally(()=>openingReferences.delete(key));
   }}));
   context.subscriptions.push(vscode.workspace.onDidChangeTextDocument(e=>{if(e.document.uri.scheme===SCHEME){classMap.refresh();if(!config().get('autoSync')||!e.document.isDirty||files.conflicts.has(e.document.uri.toString()))return;
-    const key=e.document.uri.toString();clearTimeout(timers.get(key));timers.set(key,setTimeout(async()=>{timers.delete(key);if(!e.document.isClosed&&e.document.isDirty&&!files.conflicts.has(key)){const ok=await e.document.save();if(!ok){files.conflicts.add(key);vscode.window.showWarningMessage('Code Market sync stopped. Your editor text is preserved; use Retry Sync after resolving the problem.');}}},500));}}));
+    const key=e.document.uri.toString();clearTimeout(timers.get(key));timers.set(key,setTimeout(async()=>{timers.delete(key);if(!e.document.isClosed&&e.document.isDirty&&!files.conflicts.has(key)){const ok=await files.saveDocument(e.document);if(!ok){files.conflicts.add(key);vscode.window.showWarningMessage('Code Market sync stopped. Your editor text is preserved; use Retry Sync after resolving the problem.');}}},500));}}));
   function updateStatus(){const active=vscode.window.activeTextEditor?.document;status.text=bridge.session?(active&&active.uri.scheme!=='codemarket'&&active.uri.scheme!=='codemarket-reference'?`$(file) Code Market: Local file (not upgrade-filtered)`:`$(plug) Code Market: World ${bridge.world} · ${bridge.language}`):'$(debug-disconnect) Code Market: Disconnected';}
   context.subscriptions.push(vscode.window.onDidChangeActiveTextEditor(()=>{classMap.refresh();updateStatus();}));
   context.subscriptions.push(vscode.workspace.onDidCloseTextDocument(doc=>{const key=doc.uri.toString();clearTimeout(timers.get(key));timers.delete(key);}));
@@ -70,7 +70,7 @@ function activate(context){
     if(Date.now()>=refAt){await reference.refresh();refAt=Date.now()+5000;}
     if(Date.now()>=completionCache.nextRefresh)await completionCache.refresh(bridge,files.files[0]);
     if(lastPollError){lastPollError='';updateStatus();}
-  }catch(e){completionCache.reset();if(e.message!==lastPollError){lastPollError=e.message;log.appendLine('Polling: '+e.message);}status.text='$(warning) Code Market: Reconnect';}finally{polling=false;}},2000);
+  }catch(e){completionCache.reset();if(/no longer exists/.test(e.message)){try{if(await files.reloadProject())return;}catch{}}if(e.message!==lastPollError){lastPollError=e.message;log.appendLine('Polling: '+e.message);}status.text='$(warning) Code Market: Reconnect';}finally{polling=false;}},2000);
   context.subscriptions.push(new vscode.Disposable(()=>{clearInterval(poll);for(const t of timers.values())clearTimeout(t);}));
 }
 function validateName(value){const s=value.trim();if(!s)return 'Enter a name.';if(s.length>32)return 'Names can contain at most 32 characters.';if(/[\/\\\r\n\0]/.test(s))return 'Names cannot contain slashes or line breaks.';}

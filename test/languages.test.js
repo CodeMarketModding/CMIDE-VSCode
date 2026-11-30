@@ -1,0 +1,8 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {LANGUAGES,JAVASCRIPT_KEY,languageFor}=require('../src/languages');const {Bridge}=require('../src/bridge');const {CompletionCache}=require('../src/completionCache');const pkg=require('../package.json');
+test('every game language is contributed in package.json',()=>{const c=pkg.contributes;for(const {id} of Object.values(LANGUAGES)){assert.ok(c.languages.some(x=>x.id===id),id);assert.ok(c.grammars.some(x=>x.language===id),id);assert.ok(c.configurationDefaults[`[${id}]`],id);}});
+test('maps game keys and rejects unknown ones',()=>{assert.equal(languageFor('csharp').id,'codemarket-csharp');assert.equal(languageFor('java').id,'codemarket-java');assert.equal(languageFor(JAVASCRIPT_KEY).id,'codemarket-javascript');assert.equal(languageFor('python'),null);assert.equal(languageFor('toString'),null);});
+test('connects to a JavaScript world',async()=>{const b=new Bridge('unused');b.send=async()=>({session:'s',world:3,language:JAVASCRIPT_KEY});await b.connect();assert.equal(b.language,JAVASCRIPT_KEY);});
+test('cache uses the JavaScript completion targets',async()=>{const calls=[];const bridge={session:'s',world:3,language:JAVASCRIPT_KEY,async request(command,args){calls.push(args.text);return {items:args.text==='console.'?[JSON.stringify({label:'log',insert:'log()',caret:4})]:[]};}};
+  const c=new CompletionCache();await c.refresh(bridge,'Main');assert.deepEqual(calls,LANGUAGES[JAVASCRIPT_KEY].completionTargets.map(x=>x+'.'));assert.deepEqual(c.complete('console.l',9,false).items.map(x=>x.label),['log']);assert.equal(c.complete('Console.l',9,false),null);});
