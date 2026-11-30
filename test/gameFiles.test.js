@@ -104,3 +104,42 @@ test('reloads the file list after a script disappears and stops polling it', asy
   assert.equal(await files.reloadProject(), false);
   assert.deepEqual(files.files, ['Renamed']);
 });
+
+test('overlapping saves of one script are sent in order with the latest baseline', async () => {
+  let remote = 'cons';
+  const sent = [];
+  const bridge = {session:'abc', world:4, async request(command, args) {
+    await new Promise(resolve => setTimeout(resolve, 30));
+    if (command === 'read') return {text:remote};
+    sent.push(args.expected);
+    if (args.expected !== remote) throw new Error('changed in game');
+    remote = args.text;
+    return {text:remote};
+  }};
+  const files = new GameFiles(bridge);
+  files.setProject({files:['run'], folders:[]});
+  const uri = files.uri('run');
+  await files.readFile(uri);
+  await Promise.all([files.writeFile(uri, Buffer.from('conso')), files.writeFile(uri, Buffer.from('consol'))]);
+  assert.equal(remote, 'consol');
+  assert.deepEqual(sent, ['cons', 'conso']);
+  assert.equal(files.conflicts.size, 0);
+  assert.equal(files.writes.size, 0);
+});
+
+test('automatic saves retry when VS Code refuses a save without a game conflict', async () => {
+  const files = new GameFiles({session:'abc', world:4});
+  const uri = files.uri('run');
+  let saves = 0;
+  const doc = {uri, isClosed:false, isDirty:true, async save() {saves++; if (saves < 3) return false; this.isDirty = false; return true;}};
+  assert.equal(await files.saveDocument(doc, 3, 1), true);
+  assert.equal(saves, 3);
+  saves = 0; doc.isDirty = true;
+  doc.save = async () => {saves++; files.conflicts.add(uri.toString()); return false;};
+  assert.equal(await files.saveDocument(doc, 3, 1), false);
+  assert.equal(saves, 1);
+  files.conflicts.clear(); saves = 0;
+  doc.save = async () => {saves++; return false;};
+  assert.equal(await files.saveDocument(doc, 2, 1), false);
+  assert.equal(saves, 3);
+});
